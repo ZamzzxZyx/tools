@@ -456,6 +456,7 @@ input,textarea,select{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10
 </div>
 <div id="toast"></div>
 <script>
+const BOTAPI='https://bot.zamzzx.my.id'; /* server stiker audio (tab Media) */
 const API='https://api.nexadev.my.id',UP='https://clooud.my.id/uploder/',DOCS=API;
 const TIMEOUT=120000;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -1464,10 +1465,11 @@ const BOT={
   audioMB:15,                  // batas ukuran audio untuk saluran
   field:'file',                // nama field file saat POST
   types:[['brat','Brat'],['brathd','Brat HD'],['bratvid','Brat Video'],['bratvid1','Brat Video 1'],['drakememe','Drake Meme']], // tipe stiker teks: [nilai, label]
-  maxMB:20,                    // batas ukuran file per upload (maks 20 MB)
+  maxMB:100,                    // batas ukuran file per upload (maks 20 MB)
   shrinkMB:8,                  // target ukuran video hasil kompres otomatis (kalau upload asli gagal sampai ke server)
-  maxSec:90,                   // durasi stiker video maksimal (detik) = 1 menit 30 detik
-  maxLbl:'1 menit 30 detik',   // teks tampilan batas durasi
+  maxSec:36000,                // batas durasi: praktis tanpa batas
+  defSec:80,                   // durasi bawaan bila tidak diatur manual (detik)
+  maxLbl:'tanpa batas',   // teks tampilan batas durasi
   minSec:0.5,                  // durasi minimal hasil potong
   maxPx:1024,                  // sisi terpanjang PNG hasil crop/konversi
   vidPx:640,                   // sisi terpanjang video hasil potong/crop
@@ -1502,7 +1504,7 @@ function pairCode(j){
   w(j);return f;
 }
 async function bget(path,params,to){
-  const r=await smart(API+path+'?'+new URLSearchParams(params),{cache:'no-store'},to||60000);
+  const r=await smart(((path===BOT.pair||path===BOT.status)?BOTAPI:API)+path+'?'+new URLSearchParams(params),{cache:'no-store'},to||60000);
   let tx='',j=null;try{tx=await r.text();j=JSON.parse(tx)}catch{}
   return{ok:r.ok,status:r.status,j,tx};
 }
@@ -1517,7 +1519,7 @@ function xpost(url,fd,onp){
   });
 }
 async function bpost(params,file,onp){
-  const url=API+BOT.send+'?'+new URLSearchParams(params);
+  const url=BOTAPI+BOT.send+'?'+new URLSearchParams(params);
   const fd=new FormData();fd.append(BOT.field,file,file.name);
   /* upload file SELALU langsung ke API (tanpa CORS proxy publik: proxy itu membuang isi multipart,
      akibatnya server menerima request tanpa file -> error "type harus brat | bratvid | file") */
@@ -1580,7 +1582,7 @@ function stiker(t){
       <label class="drop" id="bdz" for="bf" style="margin-top:0"><div class="big-ic"><i data-lucide="sticker"></i></div><strong>Seret &amp; lepas di sini,<br>atau <u>pilih file</u></strong>
       <div class="tags"><span class="tag"><i data-lucide="image"></i>PNG · JPG · WEBP · GIF</span><span class="tag"><i data-lucide="film"></i>MP4 · WEBM</span><span class="tag"><i data-lucide="hard-drive"></i>Maks. ${BOT.maxMB} MB</span></div></label>
       <input type="file" id="bf" hidden multiple accept="${esc(BOT.accept)}">
-      <p class="hint" style="margin:4px 0 12px;text-align:center">Ketuk <b>Edit</b> untuk crop, potong durasi video (maks ${BOT.maxLbl}), atau ubah JPG ke PNG. Video bersuara otomatis jadi stiker musik. Video/GIF bisa digabung audio lewat tombol <b>Audio</b>/<b>Tambah audio</b>.</p>
+      <p class="hint" style="margin:4px 0 12px;text-align:center">Ketuk <b>Edit</b> untuk crop, potong durasi video (${BOT.maxLbl}; bawaan ${BOT.defSec} dtk pertama), atau ubah JPG ke PNG. Video bersuara otomatis jadi stiker musik. Video/GIF bisa digabung audio lewat tombol <b>Audio</b>/<b>Tambah audio</b>.</p>
       <div id="bfl"></div>
       <button type="button" class="b p" id="bsd2" disabled><i data-lucide="send"></i>Kirim</button>
     </div>
@@ -1764,11 +1766,11 @@ function stiker(t){
   const ASPECTS=[['none','Asli'],['free','Bebas'],['1','1:1'],['4/5','4:5'],['16/9','16:9'],['9/16','9:16']];
   const ratioOf=k=>{if(!k||k==='none'||k==='free')return null;const [a,b]=String(k).split('/').map(Number);return b?a/b:a};
   const kindOf=type=>type.startsWith('video/')?'video':type==='image/gif'?'gif':'image';
-  const defEd=f=>({rect:null,aspect:'none',start:0,end:f.dur?Math.min(f.dur,BOT.maxSec):null,music:true,png:f.kind==='image'&&f.type!=='image/png',shape:''});
+  const defEd=f=>({rect:null,aspect:'none',start:0,end:f.dur?Math.min(f.dur,BOT.defSec):null,music:true,png:f.kind==='image'&&f.type!=='image/png',shape:''});
   const sec1=n=>(Math.round(n*10)/10).toFixed(1)+'s';
   const chipsOf=f=>{
     const e=f.ed,o=[];
-    if(f.kind==='video'&&f.dur&&(e.start>0.05||(e.end!=null&&e.end<Math.min(f.dur,BOT.maxSec)-0.15)))o.push('✂ '+sec1(e.start)+' – '+sec1(e.end));
+    if(f.kind==='video'&&f.dur&&(e.start>0.05||(e.end!=null&&e.end<Math.min(f.dur,BOT.defSec)-0.15)))o.push('✂ '+sec1(e.start)+' – '+sec1(e.end));
     if(e.rect)o.push('Crop '+(ASPECTS.find(a=>a[0]===e.aspect)||['', 'bebas'])[1]);
     if(f.kind==='image'&&e.png&&f.type!=='image/png')o.push((f.type.split('/')[1]||'img').toUpperCase().replace('JPEG','JPG')+' → PNG');
     if(e.shape)o.push(e.shape==='circle'?'Lingkaran':'Rounded');
@@ -1779,7 +1781,7 @@ function stiker(t){
     return o;
   };
   const metaOf=f=>fsz(f.file.size)+' · '+(f.kind==='video'?'video'+(f.dur?' '+sec1(f.dur):''):f.kind==='gif'?'gif':'gambar')
-    +(f.kind==='video'&&!f.out&&f.dur>BOT.maxSec?` · otomatis ${BOT.maxSec}s pertama`:'');
+    +(f.kind==='video'&&!f.out&&f.dur>BOT.defSec?` · otomatis ${BOT.defSec}s pertama`:'');
   const thumbOf=f=>{
     const u=f.ou||f.u,isV=f.kind==='video';
     const dur=isV?(f.out&&f.ed.end!=null?f.ed.end-f.ed.start:f.dur):0;
@@ -1799,7 +1801,7 @@ function stiker(t){
   const loadMeta=f=>{
     if(f.kind==='video'){
       const v=document.createElement('video');v.preload='metadata';v.muted=true;
-      v.onloadedmetadata=()=>{f.dur=isFinite(v.duration)?v.duration:0;f.w=v.videoWidth;f.h=v.videoHeight;if(f.ed.end==null&&f.dur)f.ed.end=Math.min(f.dur,BOT.maxSec);if(alive()&&!busy)renderF()};
+      v.onloadedmetadata=()=>{f.dur=isFinite(v.duration)?v.duration:0;f.w=v.videoWidth;f.h=v.videoHeight;if(f.ed.end==null&&f.dur)f.ed.end=Math.min(f.dur,BOT.defSec);if(alive()&&!busy)renderF()};
       v.src=f.u;
     }else{const i=new Image();i.onload=()=>{f.w=i.naturalWidth;f.h=i.naturalHeight};i.src=f.u}
   };
@@ -1850,13 +1852,13 @@ function stiker(t){
   function openEd(f,draft){
     const isV=f.kind==='video',isImg=f.kind==='image';
     const d=draft||JSON.parse(JSON.stringify(f.ed));d.extra=(draft||f.ed).extra||null;
-    if(isV&&d.end==null&&f.dur)d.end=Math.min(f.dur,BOT.maxSec);
+    if(isV&&d.end==null&&f.dur)d.end=Math.min(f.dur,BOT.defSec);
     sh.innerHTML=`<div class="sbg" data-x></div><div class="spn" role="dialog" aria-label="Edit stiker">
       <div class="shd"><div class="ib"><i data-lucide="crop"></i></div><div class="g1"><b>Edit stiker</b><p>${esc(f.file.name)}</p></div><button type="button" class="b sm" data-x aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="edg"><div class="stage"><div class="cw" id="ecw">${isV?`<video id="ev" src="${f.u}" playsinline preload="auto"></video>`:`<img id="ei" src="${f.u}" alt="">`}<div class="cbox" id="ecb" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div><div class="rnd" id="ernd" hidden><b id="ernt">Memproses...</b><div class="prog"><i id="ernp"></i></div><p>Jangan tutup halaman ini</p></div></div>
       <div class="ectl"><label>Crop ${isV||f.kind==='gif'?'video':'foto'}</label>
       <div class="ach" id="eas">${ASPECTS.map(([k,l])=>`<button type="button" data-ar="${k}">${l}</button>`).join('')}</div>
-      ${isV?`<label>Potong durasi <span class="opt">(maks ${BOT.maxLbl})</span></label>
+      ${isV?`<label>Potong durasi <span class="opt">(${BOT.maxLbl}; bawaan ${BOT.defSec} dtk pertama)</span></label>
       <div class="row" style="gap:10px;align-items:center"><button type="button" class="b sm" id="epl" aria-label="Putar"><i data-lucide="play"></i></button>
         <div class="g1"><div class="trim" id="etr"><div class="trk"><b id="esel"></b><s id="eph"></s></div><input type="range" id="ets" step="0.1" min="0" aria-label="Mulai"><input type="range" id="ete" step="0.1" min="0" aria-label="Selesai"></div></div></div>
       <div class="ti"><span>Mulai <b id="et1">0.0s</b></span><span>Durasi <b id="etd">-</b></span><span>Selesai <b id="et2">-</b></span></div>
@@ -1938,7 +1940,7 @@ function stiker(t){
         const D=f.dur=f.dur||(isFinite(media.duration)?media.duration:0);
         if(!f.w){f.w=media.videoWidth;f.h=media.videoHeight}
         if(!D){$('#etr',sh).style.opacity=.4;return}
-        if(d.end==null)d.end=Math.min(D,BOT.maxSec);
+        if(d.end==null)d.end=Math.min(D,BOT.defSec);
         ts.max=te.max=D.toFixed(1);ts.value=d.start;te.value=d.end;
         media.currentTime=d.start;ui();
       };
@@ -2024,7 +2026,7 @@ function stiker(t){
     return new File([blob],f.file.name.replace(/\.[^.]+$/,'')+'.png',{type:'image/png'});
   }
   const imgNeeds=(f,e)=>!!(e.rect||e.shape||(e.png&&f.type!=='image/png'));
-  const vidNeeds=(f,e)=>!!(e.rect||e.start>0.05||!e.music||e.extra||(f.dur&&e.end!=null&&e.end<Math.min(f.dur,BOT.maxSec)-0.05));
+  const vidNeeds=(f,e)=>!!(e.rect||e.start>0.05||!e.music||e.extra||(f.dur&&e.end!=null&&e.end<Math.min(f.dur,BOT.defSec)-0.05));
 
   /* ===== potong + crop video di browser =====
      - pakai elemen <video> khusus proses (terpisah dari preview) supaya audio & decoding tidak rebutan
@@ -2081,7 +2083,7 @@ function stiker(t){
       if(v.readyState<2&&!(await wait(v,'loadeddata',15000)))throw new Error('Video gagal dimuat');
       const W=v.videoWidth||f.w,H=v.videoHeight||f.h;if(!W||!H)throw new Error('Ukuran video kosong');
       const D=f.dur||v.duration||0,start=d.start||0;
-      const end=Math.min(D||1e9,d.end!=null?d.end:Math.min(D||BOT.maxSec,BOT.maxSec)),len=Math.max(BOT.minSec,end-start);
+      const end=Math.min(D||1e9,d.end!=null?d.end:Math.min(D||BOT.defSec,BOT.defSec)),len=Math.max(BOT.minSec,end-start);
       const r=d.rect||{x:0,y:0,w:1,h:1},sx=r.x*W,sy=r.y*H,sw=r.w*W,sh2=r.h*H;
       const sc=Math.min(1,(o.px||BOT.vidPx)/Math.max(sw,sh2));
       const c=document.createElement('canvas');
@@ -2197,7 +2199,7 @@ function stiker(t){
       const W=v.videoWidth||f.w,H=v.videoHeight||f.h;
       if(!W||!H)throw new Error('Video belum siap, coba lagi.');
       const D=f.dur||v.duration||0,start=d.start||0;
-      const end=d.end!=null?d.end:Math.min(D||BOT.maxSec,BOT.maxSec),len=Math.max(BOT.minSec,end-start);
+      const end=d.end!=null?d.end:Math.min(D||BOT.defSec,BOT.defSec),len=Math.max(BOT.minSec,end-start);
 
       /* audio → hanya ke perekam (tidak keluar speaker) */
       let src=null,dst=null;
@@ -2366,7 +2368,7 @@ function stiker(t){
   async function shrinkVideo(f,onp){
     const d={...f.ed};
     const D=f.dur||0,start=d.start||0;
-    const end=d.end!=null?d.end:Math.min(D||BOT.maxSec,BOT.maxSec);
+    const end=d.end!=null?d.end:Math.min(D||BOT.defSec,BOT.defSec);
     d.end=end;
     const len=Math.max(BOT.minSec,end-start),abps=64000;
     const vbps=Math.round(Math.min(1.2e6,Math.max(2e5,BOT.shrinkMB*1048576*8*.85/len-abps)));
@@ -2379,6 +2381,7 @@ function stiker(t){
   /* hanya session + pack/author (parameter bawaan server). Semua edit sudah jadi di file. */
   async function prepare(f){
     const p={session:num,type:'file',...packParams()};
+    if(f.kind==='video'&&!f.out&&f.ed&&f.ed.end!=null){p.start=+(f.ed.start||0).toFixed(2);p.dur=+Math.max(BOT.minSec,f.ed.end-(f.ed.start||0)).toFixed(2)}
     if(f.kind==='image'&&!f.out&&imgNeeds(f,f.ed))f.out=await toPng(f);
     return{file:f.out||f.file,p};
   }
@@ -2398,7 +2401,8 @@ function stiker(t){
       try{
         setRow(f,-1,'',f.kind==='image'&&(f.ed.rect||f.ed.png)?'Menyiapkan PNG...':'Menyiapkan...');
         const {file,p}=await prepare(f);
-        const up=(fl,tag)=>{setRow(f,0,'',tag+'Mengunggah... 0%');return bpost(p,fl,x=>{if(x<0)setRow(f,-1,'',tag+'Mengunggah...');else setRow(f,x,'',x>=1?tag+'Memproses stiker...':tag+'Mengunggah... '+Math.round(x*100)+'% · '+fsz(fl.size))})};
+        const {start:_s0,dur:_d0,...pBase}=p;
+        const up=(fl,tag)=>{setRow(f,0,'',tag+'Mengunggah... 0%');return bpost(fl===file?p:pBase,fl,x=>{if(x<0)setRow(f,-1,'',tag+'Mengunggah...');else setRow(f,x,'',x>=1?tag+'Memproses stiker...':tag+'Mengunggah... '+Math.round(x*100)+'% · '+fsz(fl.size))})};
         let o=await up(file,'');
         if(!alive())return;
         let r=bjudge(o);
@@ -2430,8 +2434,8 @@ function stiker(t){
     busy='dl';syncBtn();
     try{
       setRow(f,-1,'','Menyiapkan...');
-      const {file}=await prepare(f);
-      const url=API+BOT.make+'?'+new URLSearchParams({format:'json',...packParams()});
+      const {file,p:pp}=await prepare(f);
+      const url=BOTAPI+BOT.make+'?'+new URLSearchParams({format:'json',...packParams(),...(pp.dur?{start:pp.start,dur:pp.dur}:{})});
       const up=fl=>{
         const fd=new FormData();fd.append(BOT.field,fl,fl.name);
         return xpost(url,fd,x=>setRow(f,x<1?x:-1,'',x<1?'Mengunggah... '+Math.round(x*100)+'%':'Membuat stiker...'))
